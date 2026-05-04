@@ -1,0 +1,353 @@
+================================================================================
+                      CS SKILL TREE — CODE EXPLANATION
+================================================================================
+
+PROJECT OVERVIEW
+----------------
+This is an interactive, RPG-style skill tree web application that maps out a
+Computer Science learning path. Users start from a root "CS Basics" node and
+progressively unlock skills across 8 branches (Web Dev, Python, Data Analysis,
+Algorithms, OOP & Design, Systems, Cloud, and Foundations). Each node has a
+description and curated free learning resources. Progress is saved in the
+browser's localStorage so it persists across page refreshes.
+
+The project is built with React 19, Tailwind CSS 4, and Vite 7. There is no
+backend — everything runs client-side.
+
+
+================================================================================
+FILE-BY-FILE BREAKDOWN
+================================================================================
+
+--------------------------------------------------------------------------------
+1. index.html
+--------------------------------------------------------------------------------
+The single HTML page that hosts the entire app. It contains a <div id="root">
+element where React mounts, and loads the app via a module script tag pointing
+to src/main.jsx. The page title is "CS Skill Tree".
+
+
+--------------------------------------------------------------------------------
+2. vite.config.js
+--------------------------------------------------------------------------------
+Configures the Vite build tool with two plugins:
+  - @vitejs/plugin-react   — Enables JSX/React support and fast refresh.
+  - @tailwindcss/vite       — Integrates Tailwind CSS directly into the Vite
+                              build pipeline (no separate PostCSS config needed).
+Sets the base path to '/' for deployment.
+
+
+--------------------------------------------------------------------------------
+3. package.json
+--------------------------------------------------------------------------------
+Defines the project metadata and scripts:
+  - npm run dev      — Start the Vite dev server with hot reload.
+  - npm run build    — Create a production build.
+  - npm run preview  — Preview the production build locally.
+  - npm run lint     — Run ESLint on the codebase.
+
+Key dependencies:
+  - react / react-dom (v19)    — UI library
+  - tailwindcss / @tailwindcss/vite (v4) — Utility CSS framework
+  - vite (v7)                  — Build tool + dev server
+
+
+--------------------------------------------------------------------------------
+4. src/main.jsx — Entry Point
+--------------------------------------------------------------------------------
+This is the JavaScript entry point loaded by index.html. It:
+  1. Imports React's StrictMode (catches common bugs during development).
+  2. Imports createRoot from react-dom/client.
+  3. Imports the global stylesheet (index.css) and the root App component.
+  4. Calls createRoot on the #root DOM element and renders <App /> inside
+     <StrictMode>.
+
+
+--------------------------------------------------------------------------------
+5. src/index.css — Global Styles
+--------------------------------------------------------------------------------
+  - Imports Tailwind CSS via @import "tailwindcss", which pulls in all of
+    Tailwind's utility classes.
+  - Defines a custom @keyframes animation called "pulse-glow" that creates a
+    breathing yellow glow effect. This animates box-shadow between a subtle
+    and a brighter state over 2.5 seconds.
+  - The class .animate-pulse-glow applies this animation (used on unlocked
+    nodes to draw the user's attention).
+  - Custom scrollbar styles make the scrollbar thin and semi-transparent.
+
+
+--------------------------------------------------------------------------------
+6. src/data/nodes.js — Skill Data
+--------------------------------------------------------------------------------
+This is the data layer. It exports three things:
+
+  a) nodes (array of 33 objects)
+     Each node represents one skill and has:
+       - id:          Unique string identifier (e.g., "cs-basics", "react").
+       - label:       Display name shown on the tree.
+       - track:       Which branch it belongs to (e.g., "Web Dev", "Python").
+       - prereqs:     Array of node IDs that must be completed before this
+                      node becomes unlocked. An empty array means it's
+                      immediately available (only "cs-basics" has no prereqs).
+       - description: A paragraph explaining what the skill covers.
+       - resources:   Array of { title, url } objects — free learning links.
+
+     The nodes are organized into 8 branches:
+       - Foundations (1 node): cs-basics (the root)
+       - Web Dev (6 nodes): internet → html-css → javascript → dom → fetch → react
+       - Python (6 nodes): cli → git → python → py-functions → fileio → flask
+       - Data Analysis (4 nodes): branches off "python" → data-wrangling →
+         data-viz → statistics → ml-basics
+       - Algorithms (4 nodes): ds → sorting → bigo → recursion
+       - OOP & Design (4 nodes): oop-concepts → design-patterns → solid →
+         software-arch
+       - Systems (4 nodes): binary → os → networking → databases
+       - Cloud (4 nodes): branches off "networking" → cloud-fundamentals →
+         cloud-services → containers → devops
+
+  b) nodeMap (object)
+     A lookup dictionary created from the nodes array: { id → node object }.
+     Used by SvgConnections to quickly find parent nodes.
+
+  c) TRACK_COLORS (object)
+     Maps each track name to a color palette with three values:
+       - base: The primary color (used for borders, text, strokes).
+       - glow: A semi-transparent version for box-shadow glow effects.
+       - bg:   A very faint version for subtle background tints.
+     Example: Web Dev has an orange palette (#fb923c).
+
+
+--------------------------------------------------------------------------------
+7. src/layout/positions.js — Tree Layout
+--------------------------------------------------------------------------------
+Controls where every node is placed on the canvas. Exports:
+
+  a) NODE_POSITIONS (object)
+     Maps each node ID to a logical { col, row } grid position.
+     - The root "cs-basics" is at col 3, row 0 (top-center).
+     - 7 branches fan out across columns 0–6, rows 1–7.
+     - Columns: 0=Web Dev, 1=Python, 2=Data Analysis, 3=Algorithms,
+       4=OOP & Design, 5=Systems, 6=Cloud.
+     - Sub-branches (Data Analysis, Cloud) start at the row below their
+       parent in an adjacent column.
+
+  b) Layout constants
+     - NODE_W = 176px, NODE_H = 56px — Default node dimensions.
+     - COL_SPACING = 220px — Horizontal distance between columns.
+     - ROW_SPACING = 110px — Vertical distance between rows.
+     - TREE_PAD_X = 60px, TREE_PAD_Y = 70px — Padding around the tree.
+     - ROOT_GAP = 60px — Extra vertical space below the root node so the
+       fan-out curves have room.
+
+  c) toPixel(col, row) function
+     Converts a logical (col, row) → pixel (x, y) coordinate for the
+     top-left corner of a node. Formula:
+       x = TREE_PAD_X + col * COL_SPACING
+       y = TREE_PAD_Y + (row === 0 ? 0 : ROOT_GAP) + row * ROW_SPACING
+
+  d) buildPixelPositions() function
+     Iterates over NODE_POSITIONS and converts every entry to pixel
+     coordinates using toPixel(). Returns { nodeId → {x, y} }.
+
+  e) getNodeState(node, completed) function
+     Determines the visual state of any node:
+       - "completed" — if the node's ID is in the completed Set.
+       - "unlocked"  — if all its prerequisites are completed (or it has none).
+       - "locked"    — otherwise.
+     This drives the color, interactivity, and animation of each node.
+
+
+--------------------------------------------------------------------------------
+8. src/App.jsx — Main Application Shell
+--------------------------------------------------------------------------------
+The root component that manages all application state and renders the UI.
+
+  STATE:
+    - completed (Set of node IDs):
+        Initialized from localStorage on first render. If nothing is saved,
+        starts as an empty Set. Every time it changes, a useEffect writes the
+        updated set back to localStorage as a JSON array.
+
+    - selectedId (string or null):
+        Tracks which node the user has clicked to view in the side panel.
+
+    - positions (object):
+        Computed once via useRef and buildPixelPositions(). Stores the pixel
+        coordinates for every node.
+
+  DERIVED VALUES:
+    - selectedNode: The full node object for the currently selected ID.
+    - selectedState: The state ("locked", "unlocked", "completed") of the
+      selected node.
+    - canvasW / canvasH: The pixel dimensions of the tree canvas, calculated
+      from the maximum x/y positions of all nodes plus padding. This ensures
+      the scrollable area is large enough to contain the entire tree.
+
+  CALLBACKS:
+    - markComplete(id): Adds a node ID to the completed set (immutable update).
+
+  RENDER STRUCTURE:
+    The component renders a full-viewport dark container with a radial gradient
+    background. Inside:
+
+    1. HEADER (sticky, blurred background):
+       - Title: "CS Skill Tree"
+       - ProgressBar component showing completion count.
+       - A "Reset Progress" button (only shown if progress > 0). Clicking it
+         shows a browser confirm dialog, then clears the completed set.
+
+    2. TREE (horizontally scrollable):
+       - A relatively-positioned container sized to canvasW x canvasH.
+       - SvgConnections: Draws all the SVG edge lines between nodes.
+       - nodes.map(...): Renders a SkillNode component for each of the 33
+         nodes, passing its state and position.
+
+    3. SIDE PANEL (conditional):
+       - When selectedNode is not null, renders a semi-transparent overlay
+         (click to dismiss) and the SidePanel component on the right side.
+
+
+--------------------------------------------------------------------------------
+9. src/components/ProgressBar.jsx
+--------------------------------------------------------------------------------
+A simple presentational component. Receives:
+  - completed: Number of completed skills.
+  - total:     Total number of skills.
+
+Computes the percentage and renders:
+  - A label ("Progress") and a counter ("X / 33 skills").
+  - A horizontal bar with a green gradient fill whose width matches the
+    percentage. The bar has a smooth 700ms transition when the width changes
+    and a green glow effect when progress is above 0%.
+
+
+--------------------------------------------------------------------------------
+10. src/components/SkillNode.jsx
+--------------------------------------------------------------------------------
+Renders a single node card as an absolutely-positioned <div>. Receives:
+  - node:     The node data object.
+  - state:    "locked", "unlocked", or "completed".
+  - position: { x, y } pixel coordinates.
+  - onClick:  Callback when the node is clicked.
+
+Behavior by state:
+  - LOCKED:    Grey, 40% opacity, cursor-not-allowed, click disabled.
+  - UNLOCKED:  Dark background, yellow border with a pulsing glow animation,
+               clickable, slight scale-up on hover.
+  - COMPLETED: Dark background, green border with the track's glow color,
+               a green checkmark (✓) prefix, clickable.
+
+The root node ("cs-basics") is slightly wider (200px vs 176px) and has a
+"Start Here" label floating above it when it's unlocked.
+
+
+--------------------------------------------------------------------------------
+11. src/components/SvgConnections.jsx
+--------------------------------------------------------------------------------
+Draws SVG lines (edges) between every child node and its prerequisite parents.
+This is the most complex visual component.
+
+  EDGE CALCULATION:
+    For each node, for each of its prereqs, it computes a path from the
+    bottom-center of the parent node to the top-center of the child node.
+    - If the nodes are roughly vertically aligned (dx < 5), it draws a
+      straight line.
+    - Otherwise, it draws a cubic Bézier curve that flows naturally downward.
+      The control points are tuned so curves fan out smoothly from the root.
+
+  EDGE COLORING:
+    - Both parent and child completed → full-color stroke using the child's
+      track color, plus a wider glow layer behind it.
+    - Only parent completed → faded track color (the next step is unlocked).
+    - Neither completed → dark grey (#1f2937), mostly transparent.
+
+  HOVER INTERACTION:
+    Each edge has an invisible fat hit-area (18px wide transparent stroke).
+    When the user hovers over it:
+    - The visible line brightens and thickens.
+    - A tooltip appears near the cursor showing the branch name (e.g.,
+      "WEB DEV") in the branch's color, rendered as an SVG <rect> + <text>.
+
+  The SVG is absolutely positioned to fill the entire tree canvas (z-index 1),
+  sitting behind the node cards (z-index 10).
+
+
+--------------------------------------------------------------------------------
+12. src/components/SidePanel.jsx
+--------------------------------------------------------------------------------
+A fixed-position panel that slides over the right side of the screen (400px
+wide) when a node is selected. Receives:
+  - node:       The selected node object.
+  - state:      Its current state.
+  - onClose:    Callback to deselect and close the panel.
+  - onComplete: Callback to mark the node as completed.
+
+Sections:
+  1. HEADER: Shows the track name (colored dot + label), the node title,
+     a close button (✕), and a "Completed" badge if applicable.
+  2. BODY:
+     - The node's description paragraph.
+     - A "Free Resources" list — each resource is a clickable card with an
+       arrow icon (↗) that opens the URL in a new tab.
+     - A green "Mark as Complete" button (hidden if already completed).
+       Clicking it calls onComplete, which adds the node to the completed
+       set in App.jsx state.
+
+
+================================================================================
+HOW IT ALL WORKS TOGETHER — DATA FLOW
+================================================================================
+
+1. The app loads → main.jsx mounts <App />.
+
+2. App initializes state:
+   - Reads completed node IDs from localStorage (or starts empty).
+   - Computes pixel positions for all 33 nodes.
+
+3. App renders the tree:
+   - SvgConnections draws all prerequisite edges.
+   - 33 SkillNode components are rendered at their pixel positions.
+   - getNodeState() determines each node's state based on whether it (and its
+     prereqs) are in the completed set.
+
+4. User interaction:
+   - Only "cs-basics" is unlocked initially (it has no prereqs).
+   - Clicking an unlocked/completed node → sets selectedId → opens SidePanel.
+   - In SidePanel, clicking "Mark as Complete" → adds the ID to the completed
+     set → triggers a re-render.
+   - Now any node whose prereqs are all completed becomes "unlocked".
+   - The ProgressBar updates. The SVG edges change color.
+   - The updated completed set is saved to localStorage via useEffect.
+
+5. Resetting:
+   - The "Reset Progress" button clears the completed set after confirmation.
+   - localStorage is updated, and the tree resets to its initial state.
+
+
+================================================================================
+KEY DESIGN PATTERNS
+================================================================================
+
+- SINGLE SOURCE OF TRUTH: The `completed` Set in App.jsx is the only state
+  that matters. Everything else (node states, edge colors, progress bar) is
+  derived from it.
+
+- PERSISTENCE: A useEffect syncs the completed set to localStorage on every
+  change. The initial state reads from localStorage with a try/catch fallback.
+
+- IMMUTABLE STATE UPDATES: markComplete() creates a new Set rather than
+  mutating the existing one, ensuring React detects the change.
+
+- PREREQUISITE GRAPH: The prereqs arrays form a directed acyclic graph (DAG).
+  getNodeState() traverses one level of prerequisites to determine if a node
+  should be unlocked. Since the tree is structured so prerequisites always
+  precede their dependents, one level is sufficient.
+
+- ABSOLUTE POSITIONING: Nodes use CSS absolute positioning within a relatively-
+  positioned container. The layout is calculated from a logical grid (col, row)
+  converted to pixels, giving full control over the tree shape.
+
+- SVG OVERLAY: Connection lines are drawn in a single SVG that spans the full
+  canvas, sitting behind the node cards via z-index layering.
+
+================================================================================
